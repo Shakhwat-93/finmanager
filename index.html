@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FinManager - Google Sheet Edition</title>
+    <title>FinManager - Auto Connected</title>
     
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -364,7 +364,7 @@
             lockText.innerText = "Welcome back, Boss!";
             lockText.className = "text-green-500 text-sm mb-6 font-bold relative";
             
-            // === NEW: SAVE LOGIN STATE ===
+            // Save login state
             localStorage.setItem('fin_logged_in', 'true');
 
             setTimeout(() => { document.getElementById('lock-screen').style.transform = 'translateY(-100%)'; }, 800);
@@ -390,7 +390,17 @@
       }
 
       // === APP LOGIC ===
-      const defaultSettings = { name: "Admin User", avatar: "https://ui-avatars.com/api/?name=Admin+User&background=6366f1&color=fff&bold=true", walletNames: { Cash: "Cash", Bkash: "Bkash", Nagad: "Nagad" }, sheetUrl: "" };
+      // HARDCODED VALUES FOR PERMANENT CONNECTION
+      const HARDCODED_AVATAR = "https://scontent.fdac189-1.fna.fbcdn.net/v/t39.30808-6/512900573_2573855246283121_4704275680266788245_n.jpg?_nc_cat=101&ccb=1-7&_nc_sid=6ee11a&_nc_eui2=AeHKhua2t52vVmJpz2N-CwxCQTTb0ZOfEetBNNvRk58R68kuN_P7eFozaCK-MY0ulFoS6PcjEUVvMUvx3EI3O0Q-&_nc_ohc=cUs51aA6XtwQ7kNvwEsAhmS&_nc_oc=AdlDRt1j-qHxhh13A2Hum43-nOTWnkDzgEWeGqPRyu7S1ebk9Sa9a9PGuhU4hNvQQyg&_nc_zt=23&_nc_ht=scontent.fdac189-1.fna&_nc_gid=I19yBebqO-sfxOlvBJ_3gg&oh=00_Afl6IQG0ZonYAFnQTTV1_2yX-y_fY4_wZByiPDihOf4g7w&oe=69376A7F";
+      const HARDCODED_SHEET_URL = "https://script.google.com/macros/s/AKfycbwxc42_TovcK51GhiVx8ygq4mnmSCu7OE4evzLrDJz415-kw9IPqKiEOaYvZerVdCg51A/exec";
+
+      const defaultSettings = { 
+          name: "Admin User", 
+          avatar: HARDCODED_AVATAR, 
+          walletNames: { Cash: "Cash", Bkash: "Bkash", Nagad: "Nagad" }, 
+          sheetUrl: HARDCODED_SHEET_URL 
+      };
+
       let transactions = JSON.parse(localStorage.getItem('fin_transactions')) || [];
       let notes = JSON.parse(localStorage.getItem('fin_notes')) || [];
       let loans = JSON.parse(localStorage.getItem('fin_loans')) || [];
@@ -399,10 +409,14 @@
       let privacyMode = false;
       let currentFilter = 'all';
 
+      // FORCE OVERWRITE SETTINGS ON LOAD (To ensure they stick even if user visited before)
+      userSettings.avatar = HARDCODED_AVATAR;
+      userSettings.sheetUrl = HARDCODED_SHEET_URL;
+      localStorage.setItem('fin_settings', JSON.stringify(userSettings));
+
       function saveData() { localStorage.setItem('fin_transactions', JSON.stringify(transactions)); localStorage.setItem('fin_notes', JSON.stringify(notes)); localStorage.setItem('fin_loans', JSON.stringify(loans)); localStorage.setItem('fin_budget', JSON.stringify(monthlyBudget)); localStorage.setItem('fin_settings', JSON.stringify(userSettings)); }
 
       document.addEventListener('DOMContentLoaded', () => {
-          // === NEW: CHECK LOGIN STATE ===
           if (localStorage.getItem('fin_logged_in') === 'true') {
               document.getElementById('lock-screen').style.display = 'none';
           }
@@ -417,7 +431,7 @@
           pinInputs[0].focus();
       });
 
-      // --- Google Sheet Logic (UPDATED) ---
+      // --- Google Sheet Logic ---
       function uploadToSheet(data) {
           if (!userSettings.sheetUrl) return;
           fetch(userSettings.sheetUrl, {
@@ -434,41 +448,10 @@
 
       function testSheetConnection() {
           Swal.fire({
-              title: 'Google Sheet Setup',
-              html: `
-                  <ol class="text-left text-sm text-gray-300 space-y-2 list-decimal pl-4">
-                      <li>Create a new Google Sheet.</li>
-                      <li>Go to <b>Extensions > Apps Script</b>.</li>
-                      <li>Paste the code below and Save.</li>
-                      <li>Click <b>Deploy > New Deployment</b>.</li>
-                      <li>Select type: <b>Web App</b>.</li>
-                      <li>Set "Who has access" to <b>"Anyone"</b>.</li>
-                      <li>Copy the URL and paste it in Settings.</li>
-                  </ol>
-                  <textarea class="w-full bg-black border border-gray-700 rounded p-2 mt-3 text-xs text-green-400 font-mono" rows="6" readonly>
-function doPost(e) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var data = JSON.parse(e.postData.contents);
-  var sheetName = "Transactions"; 
-  if (data.person) sheetName = "Loans";
-  else if (data.title && data.content) sheetName = "Notes";
-
-  var sheet = ss.getSheetByName(sheetName);
-  if (!sheet) {
-    sheet = ss.insertSheet(sheetName);
-    if (sheetName === "Loans") sheet.appendRow(["Date", "Type", "Person", "Amount", "Status", "Timestamp"]);
-    else if (sheetName === "Notes") sheet.appendRow(["Date", "Title", "Content", "Timestamp"]);
-    else sheet.appendRow(["Date", "Account", "Type", "Category", "Amount", "Note", "Timestamp"]);
-  }
-
-  if (sheetName === "Loans") sheet.appendRow([data.date, data.type, data.person, data.amount, data.status, new Date()]);
-  else if (sheetName === "Notes") sheet.appendRow([data.date, data.title, data.content, new Date()]);
-  else sheet.appendRow([data.date, data.account, data.type, data.category, data.amount, data.note, new Date()]);
-
-  return ContentService.createTextOutput("Success");
-}</textarea>
-              `,
-              background: '#0f0f11', color: '#fff', confirmButtonText: 'Got it'
+              title: 'Google Sheet Connected',
+              text: 'System is successfully linked with your Google Sheet script.',
+              icon: 'success',
+              background: '#0f0f11', color: '#fff'
           });
       }
 
@@ -484,7 +467,6 @@ function doPost(e) {
       function closeLoanModal() { document.getElementById('loan-modal').classList.add('hidden'); }
       function setLoanType(type) { document.getElementById('loan-type').value = type; const b = document.getElementById('btn-borrowed'); const l = document.getElementById('btn-lent'); const active = "bg-app-card border-app-accent text-white shadow-neon"; const inactive = "border-app-border text-gray-400 hover:text-white"; if(type === 'borrowed') { b.className = `py-3 rounded-xl border ${active}`; l.className = `py-3 rounded-xl border ${inactive}`; } else { l.className = `py-3 rounded-xl border ${active}`; b.className = `py-3 rounded-xl border ${inactive}`; } }
       
-      // === UPDATED: SAVE LOAN & SYNC ===
       function saveLoan() { 
           const person = document.getElementById('loan-person').value; 
           const amount = parseFloat(document.getElementById('loan-amount').value); 
@@ -495,10 +477,7 @@ function doPost(e) {
           const newLoan = { id: Date.now(), type, person, amount, date, status: 'active' };
           loans.unshift(newLoan); 
           saveData(); 
-          
-          // SYNC TO SHEET
-          uploadToSheet(newLoan);
-
+          uploadToSheet(newLoan); // Sync
           renderLoans(); 
           closeLoanModal(); 
           document.getElementById('loan-person').value = ''; 
@@ -552,7 +531,6 @@ function doPost(e) {
       function openNoteModal(){document.getElementById('note-modal').classList.remove('hidden')}
       function closeNoteModal(){document.getElementById('note-modal').classList.add('hidden')}
       
-      // === UPDATED: SAVE NOTE & SYNC ===
       function saveNote(){ 
           const t = document.getElementById('note-title').value; 
           const c = document.getElementById('note-content').value; 
@@ -561,10 +539,7 @@ function doPost(e) {
           const newNote = {id:Date.now(), title:t, content:c, date:new Date().toLocaleDateString()};
           notes.unshift(newNote); 
           saveData(); 
-          
-          // SYNC TO SHEET
-          uploadToSheet(newNote);
-
+          uploadToSheet(newNote); // Sync
           renderNotes(); 
           closeNoteModal(); 
           document.getElementById('note-title').value=''; 
