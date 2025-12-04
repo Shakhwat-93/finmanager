@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinManager - Google Sheet Edition</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        app: {
+                            bg: '#050505',      
+                            card: '#0f0f11',    
+                            border: '#27272a',  
+                            accent: '#6366f1',  
+                            accentHover: '#4f46e5',
+                            success: '#10b981', 
+                            danger: '#f43f5e',
+                            bkash: '#e2136e',   
+                            nagad: '#ec1c24'    
+                        }
+                    },
+                    boxShadow: {
+                        'neon': '0 0 25px rgba(99, 102, 241, 0.3)',
+                        'card': '0 8px 30px rgba(0, 0, 0, 0.7)'
+                    },
+                    animation: {
+                        'blob': 'blob 15s infinite',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        blob: {
+                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
+                            '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
+                            '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
+                            '100%': { transform: 'translate(0px, 0px) scale(1)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script src="https://unpkg.com/@lottiefiles/dotlottie-wc@0.8.5/dist/dotlottie-wc.js" type="module"></script>
+
+    <style>
+        body { font-family: 'Outfit', sans-serif; background-color: #050505; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6366f1; }
+
+        .glass-card {
+            background: rgba(18, 18, 20, 0.65);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .nav-item.active {
+            background: linear-gradient(90deg, rgba(99, 102, 241, 0.15) 0%, rgba(0,0,0,0) 100%);
+            border-left: 3px solid #6366f1;
+            color: white;
+            text-shadow: 0 0 10px rgba(99, 102, 241, 0.5);
+        }
+        
+        .bg-bkash { background: linear-gradient(135deg, #e2136e, #9e0e4b); }
+        .bg-nagad { background: linear-gradient(135deg, #ec1c24, #f7941d); }
+        .blur-balance { filter: blur(8px); transition: filter 0.3s; }
+        
+        /* PIN Input Styling */
+        .pin-input { caret-color: transparent; -webkit-text-security: disc; }
+        .pin-field {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        .pin-field:focus {
+            border-color: #6366f1;
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.5), inset 0 2px 4px rgba(0, 0, 0, 0.5);
+            transform: scale(1.05);
+            background: rgba(99, 102, 241, 0.1);
+        }
+        .pin-error {
+            animation: shake 0.4s ease-in-out;
+            border-color: #f43f5e !important;
+            box-shadow: 0 0 15px rgba(244, 63, 94, 0.5) !important;
+        }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+        div:where(.swal2-container) div:where(.swal2-popup) { background: #0f0f11 !important; border: 1px solid #333; color: #fff; }
+
+        /* Reaction Animations */
+        .happy-joy { animation: happyJump 0.8s ease forwards; }
+        @keyframes happyJump { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-40px) scale(1.1); } 100% { transform: translateY(0) scale(1); } }
+        
+        .sad-droop { animation: sadShake 0.6s ease-in-out; }
+        @keyframes sadShake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+    </style>
+</head>
+<body class="bg-app-bg text-gray-200 antialiased h-screen flex overflow-hidden">
+
+    <div id="lock-screen" class="fixed inset-0 z-[9999] bg-black flex flex-col items-center justify-center transition-transform duration-700">
+        <div class="absolute inset-0 overflow-hidden pointer-events-none">
+            <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-purple-600/10 rounded-full mix-blend-screen filter blur-[120px] animate-blob"></div>
+            <div class="absolute top-1/3 right-1/4 w-96 h-96 bg-app-accent/10 rounded-full mix-blend-screen filter blur-[120px] animate-blob" style="animation-delay: 2s"></div>
+        </div>
+        
+        <div class="relative z-10 text-center w-full max-w-sm flex flex-col items-center">
+            <div id="panda-wrapper" class="relative z-20 mb-[-20px]">
+                <dotlottie-wc
+                    src="https://lottie.host/d12ac398-0708-4b9a-9b59-6114912a841c/0nw6vPbb8C.lottie"
+                    autoplay loop style="width: 300px; height: 300px;">
+                </dotlottie-wc>
+            </div>
+
+            <div class="glass-card p-8 rounded-3xl border-t border-white/10 shadow-2xl mx-4 relative overflow-hidden w-full backdrop-blur-2xl">
+                <div class="absolute -top-20 left-1/2 -translate-x-1/2 w-40 h-40 bg-app-accent/20 blur-[50px] rounded-full pointer-events-none"></div>
+                <h1 class="text-2xl font-bold text-white mb-2 relative">Security Access</h1>
+                <p id="lock-text" class="text-gray-400 text-sm mb-8 relative">Hi Boss! Please enter PIN to unlock.</p>
+                
+                <div class="flex justify-center gap-4 mb-8 relative">
+                    <input type="password" maxlength="1" class="pin-field w-14 h-16 text-center text-3xl font-bold rounded-2xl focus:outline-none text-white transition-all">
+                    <input type="password" maxlength="1" class="pin-field w-14 h-16 text-center text-3xl font-bold rounded-2xl focus:outline-none text-white transition-all">
+                    <input type="password" maxlength="1" class="pin-field w-14 h-16 text-center text-3xl font-bold rounded-2xl focus:outline-none text-white transition-all">
+                    <input type="password" maxlength="1" class="pin-field w-14 h-16 text-center text-3xl font-bold rounded-2xl focus:outline-none text-white transition-all">
+                </div>
+                
+                <p class="text-[10px] text-gray-600 font-mono tracking-widest relative opacity-50">DEFAULT PIN: 1234</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="mobile-overlay" class="fixed inset-0 bg-black/80 z-40 hidden lg:hidden backdrop-blur-sm transition-opacity" onclick="toggleSidebar()"></div>
+
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 bg-black/90 backdrop-blur-xl border-r border-app-border transform -translate-x-full lg:translate-x-0 transition-transform duration-300 flex flex-col justify-between h-full shadow-2xl">
+        <div class="h-24 flex items-center px-8 border-b border-white/5">
+            <div class="h-10 w-10 bg-gradient-to-tr from-app-accent to-purple-600 rounded-xl flex items-center justify-center shadow-neon mr-3">
+                <i class="fas fa-bolt text-white text-lg"></i>
+            </div>
+            <div>
+                <span class="block font-bold text-2xl text-white tracking-wide">FinManager</span>
+                <span class="block text-[10px] text-app-accent font-bold uppercase tracking-[0.2em]">Ultimate</span>
+            </div>
+        </div>
+
+        <nav class="flex-1 px-4 space-y-2 mt-6 overflow-y-auto custom-scrollbar">
+            <p class="px-4 text-xs font-bold text-gray-600 uppercase mb-2 tracking-wider">Main Menu</p>
+            <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center px-4 py-4 text-gray-400 hover:text-white hover:bg-white/5 rounded-r-xl transition-all group active">
+                <i class="fas fa-grid-2 w-8 text-lg group-hover:scale-110 transition-transform duration-300"></i> <span class="font-medium">Dashboard</span>
+            </button>
+            <button onclick="switchTab('transactions')" id="nav-transactions" class="nav-item w-full flex items-center px-4 py-4 text-gray-400 hover:text-white hover:bg-white/5 rounded-r-xl transition-all group">
+                <i class="fas fa-list-ul w-8 text-lg group-hover:scale-110 transition-transform duration-300"></i> Transactions
+            </button>
+            <button onclick="switchTab('wallet')" id="nav-wallet" class="nav-item w-full flex items-center px-4 py-4 text-gray-400 hover:text-white hover:bg-white/5 rounded-r-xl transition-all group">
+                <i class="fas fa-wallet w-8 text-lg group-hover:scale-110 transition-transform duration-300"></i> My Accounts
+            </button>
+            <button onclick="switchTab('loans')" id="nav-loans" class="nav-item w-full flex items-center px-4 py-4 text-gray-400 hover:text-white hover:bg-white/5 rounded-r-xl transition-all group">
+                <i class="fas fa-hand-holding-dollar w-8 text-lg group-hover:scale-110 transition-transform duration-300"></i> Loans & Dues
+            </button>
+            <button onclick="switchTab('analytics')" id="nav-analytics" class="nav-item w-full flex items-center px-4 py-4 text-gray-400 hover:text-white hover:bg-white/5 rounded-r-xl transition-all group">
+                <i class="fas fa-chart-pie w-8 text-lg group-hover:scale-110 transition-transform duration-300"></i> Analytics
+            </button>
+            <p class="px-4 text-xs font-bold text-gray-600 uppercase mt-6 mb-2 tracking-wider">Tools</p>
+            <button onclick="switchTab('notes')" id="nav-notes" class="nav-item w-full flex items-center px-4 py-4 text-gray-400 hover:text-white hover:bg-white/5 rounded-r-xl transition-all group">
+                <i class="fas fa-sticky-note w-8 text-lg group-hover:scale-110 transition-transform duration-300"></i> Smart Notes
+            </button>
+        </nav>
+
+        <div class="p-4 border-t border-app-border bg-black/50">
+            <div class="flex items-center p-3 bg-white/5 rounded-xl border border-white/10 cursor-pointer hover:border-app-accent/50 transition-colors group" onclick="openSettingsModal()">
+                <div class="relative">
+                    <img id="sidebar-avatar" src="" alt="Admin" class="h-10 w-10 rounded-full border border-gray-700 group-hover:border-app-accent transition-colors object-cover">
+                    <span class="absolute bottom-0 right-0 h-2.5 w-2.5 bg-app-success rounded-full border-2 border-app-card"></span>
+                </div>
+                <div class="ml-3 overflow-hidden">
+                    <p id="sidebar-name" class="text-sm font-bold text-white truncate">Loading...</p>
+                    <p class="text-[10px] text-gray-500 font-mono">Edit Profile</p>
+                </div>
+                <i class="fas fa-cog ml-auto text-xs text-gray-600 group-hover:text-white transition-colors"></i>
+            </div>
+            <button onclick="logout()" class="w-full mt-2 text-xs text-red-500 hover:text-red-400 py-1"><i class="fas fa-sign-out-alt"></i> Lock App</button>
+        </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden lg:ml-72 relative">
+        <div class="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+            <div class="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-purple-900/20 rounded-full blur-[120px] animate-blob"></div>
+            <div class="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-900/20 rounded-full blur-[120px] animate-blob" style="animation-delay: 5s"></div>
+        </div>
+
+        <header class="h-20 flex items-center justify-between px-6 lg:px-10 z-30 border-b border-white/5 backdrop-blur-md sticky top-0 bg-black/50">
+            <div class="flex items-center gap-3">
+                <button onclick="toggleSidebar()" class="lg:hidden text-gray-400 hover:text-white focus:outline-none p-2 rounded-lg hover:bg-white/10 transition"><i class="fas fa-bars text-xl"></i></button>
+                <h2 id="page-title" class="text-xl font-bold text-white tracking-tight flex items-center gap-2">
+                    <i class="fas fa-grid-2 text-app-accent"></i> Dashboard
+                </h2>
+            </div>
+            <div class="flex items-center space-x-4">
+                <button onclick="togglePrivacy()" title="Privacy Mode" class="h-10 w-10 rounded-full border border-app-border text-gray-400 hover:text-white hover:border-app-accent transition flex items-center justify-center">
+                    <i id="privacy-icon" class="fas fa-eye"></i>
+                </button>
+                <div class="text-right hidden sm:block mr-2">
+                    <p class="text-[10px] text-gray-500 uppercase tracking-wider font-bold">Today</p>
+                    <p class="text-sm font-medium text-gray-300 font-mono" id="current-date">...</p>
+                </div>
+                <button onclick="Swal.fire({icon:'info', title:'Notifications', text:'System secured & synced.', background:'#0f0f11', color:'#fff'})" class="h-10 w-10 rounded-full bg-app-card border border-app-border text-gray-400 hover:text-white hover:border-app-accent hover:shadow-neon transition-all flex items-center justify-center relative">
+                    <i class="fas fa-bell"></i><span class="absolute top-2 right-2.5 h-2 w-2 bg-app-danger rounded-full shadow-[0_0_8px_#f43f5e] animate-pulse"></span>
+                </button>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-x-hidden overflow-y-auto px-4 lg:px-10 pb-10 pt-6 relative z-10 custom-scrollbar">
+            
+            <div id="view-dashboard" class="view-section animate-fade-in space-y-8">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 relative overflow-hidden rounded-3xl bg-gradient-to-r from-gray-900 to-black border border-app-border p-8 shadow-card flex flex-col justify-center group">
+                        <div class="relative z-10">
+                            <h1 class="text-3xl font-bold text-white mb-2"><span id="greeting-text">Hello</span>, <span id="welcome-name" class="text-transparent bg-clip-text bg-gradient-to-r from-app-accent to-purple-400">User</span>! 👋</h1>
+                            <p class="text-gray-400">Your financial fortress is ready.</p>
+                        </div>
+                        <div class="absolute right-0 top-0 h-64 w-64 bg-app-accent/10 rounded-full blur-[80px] -mr-16 -mt-16 group-hover:bg-app-accent/20 transition-all duration-1000"></div>
+                    </div>
+                    
+                    <div class="glass-card rounded-3xl p-6 flex flex-col justify-center">
+                        <div class="flex justify-between items-end mb-2">
+                            <div><p class="text-xs text-gray-500 uppercase font-bold">Monthly Budget</p><p class="text-white font-bold" id="budget-text">0% Used</p></div>
+                            <button onclick="setBudget()" class="text-xs text-app-accent hover:underline">Set Limit</button>
+                        </div>
+                        <div class="w-full bg-gray-800 rounded-full h-3">
+                            <div id="budget-bar" class="bg-gradient-to-r from-app-accent to-purple-500 h-3 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-2 text-right">Target: <span id="budget-target" class="text-gray-300 font-mono">৳0</span></p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="glass-card p-6 rounded-2xl shadow-lg hover:border-app-accent/50 transition-all group">
+                        <div class="flex justify-between items-start mb-4"><div class="h-12 w-12 rounded-xl bg-black border border-app-border flex items-center justify-center text-white text-xl group-hover:scale-110 transition"><i class="fas fa-wallet"></i></div><span class="px-3 py-1 rounded-full bg-white/5 text-xs text-gray-400">Total Balance</span></div>
+                        <h3 class="money-val text-3xl font-bold text-white mb-1 tracking-tight font-mono" id="total-balance">৳0.00</h3>
+                    </div>
+                    <div class="glass-card p-6 rounded-2xl shadow-lg hover:border-app-success/50 transition-all group">
+                        <div class="flex justify-between items-start mb-4"><div class="h-12 w-12 rounded-xl bg-black border border-app-border flex items-center justify-center text-app-success text-xl group-hover:scale-110 transition"><i class="fas fa-arrow-up"></i></div><span class="px-3 py-1 rounded-full bg-app-success/10 text-xs text-app-success">Income</span></div>
+                        <h3 class="money-val text-3xl font-bold text-white mb-1 tracking-tight font-mono" id="total-income">৳0.00</h3>
+                    </div>
+                    <div class="glass-card p-6 rounded-2xl shadow-lg hover:border-app-danger/50 transition-all group">
+                        <div class="flex justify-between items-start mb-4"><div class="h-12 w-12 rounded-xl bg-black border border-app-border flex items-center justify-center text-app-danger text-xl group-hover:scale-110 transition"><i class="fas fa-arrow-down"></i></div><span class="px-3 py-1 rounded-full bg-app-danger/10 text-xs text-app-danger">Expense</span></div>
+                        <h3 class="money-val text-3xl font-bold text-white mb-1 tracking-tight font-mono" id="total-expense">৳0.00</h3>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 xl:grid-cols-12 gap-8">
+                    <div class="xl:col-span-4 animate-slide-up" style="animation-delay: 0.1s;">
+                        <div class="glass-card rounded-3xl p-6 sticky top-24 shadow-card">
+                            <h3 class="text-lg font-bold text-white mb-6 flex items-center"><i class="fas fa-plus-circle text-app-accent mr-2"></i> Quick Add</h3>
+                            <form id="transaction-form" class="space-y-5">
+                                <div class="grid grid-cols-2 gap-2 bg-black/50 p-1.5 rounded-xl border border-app-border">
+                                    <button type="button" onclick="setTransactionType('income')" id="btn-income" class="py-3 text-sm font-bold rounded-lg transition-all bg-app-card text-app-success shadow-sm border border-app-border">Income</button>
+                                    <button type="button" onclick="setTransactionType('expense')" id="btn-expense" class="py-3 text-sm font-bold rounded-lg transition-all text-gray-500 hover:text-white">Expense</button>
+                                </div>
+                                <input type="hidden" id="transaction-type" value="income">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-500 uppercase mb-2 ml-1">Select Wallet</label>
+                                    <div class="grid grid-cols-3 gap-2">
+                                        <label class="cursor-pointer"><input type="radio" name="account" value="Cash" checked class="peer sr-only"><div class="py-2 text-center rounded-lg border border-app-border bg-black/50 text-gray-400 peer-checked:bg-app-accent peer-checked:text-white peer-checked:border-app-accent transition-all text-xs font-bold truncate px-1 hover:bg-white/5"><i class="fas fa-coins mr-1"></i> <span id="lbl-cash">Cash</span></div></label>
+                                        <label class="cursor-pointer"><input type="radio" name="account" value="Bkash" class="peer sr-only"><div class="py-2 text-center rounded-lg border border-app-border bg-black/50 text-gray-400 peer-checked:bg-app-bkash peer-checked:text-white peer-checked:border-app-bkash transition-all text-xs font-bold truncate px-1 hover:bg-white/5"><span id="lbl-bkash">Bkash</span></div></label>
+                                        <label class="cursor-pointer"><input type="radio" name="account" value="Nagad" class="peer sr-only"><div class="py-2 text-center rounded-lg border border-app-border bg-black/50 text-gray-400 peer-checked:bg-app-nagad peer-checked:text-white peer-checked:border-app-nagad transition-all text-xs font-bold truncate px-1 hover:bg-white/5"><span id="lbl-nagad">Nagad</span></div></label>
+                                    </div>
+                                </div>
+                                <div class="relative group"><span class="absolute left-4 top-3.5 text-gray-400 text-lg">৳</span><input type="number" id="amount" required class="w-full bg-black/50 border border-app-border rounded-xl pl-10 pr-4 py-3.5 text-white font-mono text-lg placeholder-gray-600 focus:outline-none focus:border-app-accent transition-all" placeholder="0.00"></div>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <select id="category" class="w-full bg-black/50 border border-app-border rounded-xl px-4 py-3.5 text-sm text-white focus:outline-none focus:border-app-accent transition-all"><option value="Salary">Salary</option><option value="Business">Business</option><option value="Food">Food</option><option value="Transport">Transport</option><option value="Shopping">Shopping</option><option value="Bills">Bills</option><option value="Others">Others</option></select>
+                                    <input type="date" id="date" required class="w-full bg-black/50 border border-app-border rounded-xl px-4 py-3.5 text-sm text-white focus:outline-none focus:border-app-accent transition-all">
+                                </div>
+                                <input type="text" id="note" class="w-full bg-black/50 border border-app-border rounded-xl px-4 py-3.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-app-accent transition-all" placeholder="Note...">
+                                <button type="submit" class="w-full bg-gradient-to-r from-app-accent to-purple-600 hover:from-app-accentHover hover:to-purple-500 text-white font-bold py-4 rounded-xl shadow-neon transition-all transform active:scale-95 mt-2 flex justify-center items-center gap-2"><i class="fas fa-check"></i> Add Record</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="xl:col-span-8 animate-slide-up" style="animation-delay: 0.2s;">
+                        <div class="glass-card rounded-3xl p-6 h-full flex flex-col min-h-[500px]">
+                            <div class="flex justify-between items-center mb-6">
+                                <div class="flex gap-2">
+                                    <button onclick="filterDashboard('all')" id="tab-all" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-white/10 text-white border border-white/5 transition">All</button>
+                                    <button onclick="filterDashboard('income')" id="tab-income" class="text-xs font-bold px-3 py-1.5 rounded-lg text-gray-500 hover:text-white transition">Income</button>
+                                    <button onclick="filterDashboard('expense')" id="tab-expense" class="text-xs font-bold px-3 py-1.5 rounded-lg text-gray-500 hover:text-white transition">Expense</button>
+                                </div>
+                                <button onclick="switchTab('transactions')" class="text-xs font-semibold text-app-accent hover:text-white transition px-3 py-1 rounded-lg hover:bg-white/5">View Full History <i class="fas fa-arrow-right ml-1"></i></button>
+                            </div>
+                            <ul id="dashboard-list" class="space-y-3 flex-1 overflow-y-auto pr-2 custom-scrollbar"></ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-loans" class="view-section hidden animate-fade-in">
+                <div class="flex justify-between items-center mb-6"><div><h2 class="text-2xl font-bold text-white">Loans & Dues</h2><p class="text-gray-500">Track debts</p></div><button onclick="openLoanModal()" class="px-6 py-3 bg-app-accent hover:bg-app-accentHover text-white font-bold rounded-xl shadow-neon transition-all flex items-center gap-2"><i class="fas fa-plus"></i> Add New</button></div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8"><div class="glass-card p-6 rounded-2xl border-l-4 border-app-danger"><div class="flex justify-between items-start mb-2"><h3 class="text-gray-400 font-bold uppercase text-xs">I Owe</h3><i class="fas fa-hand-holding-usd text-app-danger text-xl"></i></div><h2 class="text-3xl font-bold text-white money-val" id="total-payable">৳0.00</h2></div><div class="glass-card p-6 rounded-2xl border-l-4 border-app-success"><div class="flex justify-between items-start mb-2"><h3 class="text-gray-400 font-bold uppercase text-xs">Owed to Me</h3><i class="fas fa-sack-dollar text-app-success text-xl"></i></div><h2 class="text-3xl font-bold text-white money-val" id="total-receivable">৳0.00</h2></div></div>
+                <div class="glass-card rounded-3xl p-6"><h3 class="text-lg font-bold text-white mb-4">Active Records</h3><div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead><tr class="text-xs text-gray-500 uppercase border-b border-app-border"><th class="py-3 px-2">Person</th><th class="py-3 px-2">Type</th><th class="py-3 px-2">Date</th><th class="py-3 px-2 text-right">Amount</th><th class="py-3 px-2 text-center">Status</th></tr></thead><tbody id="loan-list" class="text-sm text-gray-300"></tbody></table></div></div>
+            </div>
+
+            <div id="view-wallet" class="view-section hidden animate-fade-in">
+                <div class="mb-6"><h2 class="text-2xl font-bold text-white">My Accounts</h2><p class="text-gray-500">Live balance breakdown</p></div>
+                <div id="wallet-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </div>
+
+            <div id="view-transactions" class="view-section hidden animate-fade-in">
+                <div class="glass-card rounded-3xl p-6">
+                    <div class="flex justify-between items-center mb-4"><h3 class="text-lg font-bold text-white">History</h3><button onclick="exportCSV()" class="px-4 py-2 bg-app-border rounded-lg text-sm text-white hover:bg-white/10 transition"><i class="fas fa-download"></i> CSV</button></div>
+                    <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead><tr class="text-xs text-gray-500 uppercase border-b border-app-border"><th class="py-3 px-2">Account</th><th class="py-3 px-2">Category</th><th class="py-3 px-2">Date</th><th class="py-3 px-2 text-right">Amount</th><th class="py-3 px-2 text-center">Action</th></tr></thead><tbody id="full-transaction-list" class="text-sm text-gray-300"></tbody></table></div>
+                </div>
+            </div>
+
+            <div id="view-analytics" class="view-section hidden animate-fade-in"><div class="grid grid-cols-1 lg:grid-cols-2 gap-6"><div class="glass-card rounded-3xl p-6"><h3 class="text-lg font-bold text-white mb-4">Income vs Expense</h3><div class="relative h-64 w-full"><canvas id="chart-main"></canvas></div></div><div class="glass-card rounded-3xl p-6"><h3 class="text-lg font-bold text-white mb-4">Spending by Category</h3><div class="relative h-64 w-full flex justify-center"><canvas id="chart-pie"></canvas></div></div></div></div>
+            <div id="view-notes" class="view-section hidden animate-fade-in"><div class="flex justify-between items-center mb-6"><div><h2 class="text-2xl font-bold text-white">My Notes</h2><p class="text-gray-500">Secure thoughts</p></div><button onclick="openNoteModal()" class="px-6 py-3 bg-app-accent hover:bg-app-accentHover text-white font-bold rounded-xl shadow-neon transition-all flex items-center gap-2"><i class="fas fa-plus"></i> New Note</button></div><div id="notes-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div></div>
+        </main>
+    </div>
+
+    <div id="loan-modal" class="fixed inset-0 z-[105] hidden"><div class="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity" onclick="closeLoanModal()"></div><div class="flex items-center justify-center h-full w-full p-4 pointer-events-none"><div class="w-full max-w-md bg-app-card border border-app-border rounded-2xl p-6 shadow-2xl animate-fade-in pointer-events-auto relative"><button onclick="closeLoanModal()" class="absolute top-4 right-4 text-gray-500 hover:text-white"><i class="fas fa-times"></i></button><h3 class="text-xl font-bold text-white mb-6">Add Loan Record</h3><div class="space-y-4"><div class="grid grid-cols-2 gap-2"><button onclick="setLoanType('borrowed')" id="btn-borrowed" class="py-3 rounded-xl border border-app-border text-gray-400 hover:text-white font-bold transition">I Owe</button><button onclick="setLoanType('lent')" id="btn-lent" class="py-3 rounded-xl border border-app-border text-gray-400 hover:text-white font-bold transition">Owed to Me</button></div><input type="hidden" id="loan-type"><input type="text" id="loan-person" placeholder="Name" class="w-full bg-black/50 border border-app-border rounded-xl px-4 py-3 text-white"><input type="number" id="loan-amount" placeholder="Amount" class="w-full bg-black/50 border border-app-border rounded-xl px-4 py-3 text-white"><input type="date" id="loan-date" class="w-full bg-black/50 border border-app-border rounded-xl px-4 py-3 text-white"></div><button onclick="saveLoan()" class="w-full mt-6 py-3 bg-app-accent text-white font-bold rounded-xl shadow-neon">Save</button></div></div></div>
+    
+    <div id="settings-modal" class="fixed inset-0 z-[105] hidden"><div class="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity" onclick="closeSettingsModal()"></div><div class="flex items-center justify-center h-full w-full p-4 pointer-events-none"><div class="w-full max-w-lg bg-app-card border border-app-border rounded-2xl p-6 shadow-2xl animate-fade-in pointer-events-auto relative max-h-[90vh] overflow-y-auto custom-scrollbar"><button onclick="closeSettingsModal()" class="absolute top-4 right-4 text-gray-500 hover:text-white"><i class="fas fa-times"></i></button><h3 class="text-xl font-bold text-white mb-6">Settings</h3><div class="space-y-6"><div class="flex flex-col items-center"><img id="preview-avatar" src="" class="h-20 w-20 rounded-full border-4 border-app-border mb-3"><input type="text" id="set-avatar" class="w-full text-xs bg-black/50 border border-app-border rounded-lg px-3 py-2 text-white text-center"></div><input type="text" id="set-name" class="w-full bg-black/50 border border-app-border rounded-xl px-4 py-3 text-white"><div class="bg-white/5 p-4 rounded-xl"><input type="text" id="set-cash" class="w-full bg-black/50 border border-app-border rounded-lg px-3 py-2 text-sm text-white mb-2"><input type="text" id="set-bkash" class="w-full bg-black/50 border border-app-border rounded-lg px-3 py-2 text-sm text-white mb-2"><input type="text" id="set-nagad" class="w-full bg-black/50 border border-app-border rounded-lg px-3 py-2 text-sm text-white"></div>
+    <div class="bg-app-accent/10 p-4 rounded-xl border border-app-accent/20"><h4 class="text-sm font-bold text-white mb-2 flex items-center gap-2"><i class="fab fa-google text-app-accent"></i> Google Sheet Sync</h4><input type="text" id="set-sheet-url" placeholder="Paste App Script URL here..." class="w-full bg-black/50 border border-app-border rounded-lg px-3 py-2 text-sm text-white focus:border-app-accent focus:outline-none"><button onclick="testSheetConnection()" class="mt-2 text-xs text-app-accent hover:underline">How to setup?</button></div>
+    </div><div class="flex justify-end gap-3 mt-6"><button onclick="closeSettingsModal()" class="px-4 py-2 text-gray-400">Cancel</button><button onclick="saveSettings()" class="px-6 py-2 bg-app-accent text-white rounded-xl font-bold">Save</button></div></div></div></div>
+    
+    <div id="note-modal" class="fixed inset-0 z-[100] hidden"><div class="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity" onclick="closeNoteModal()"></div><div class="flex items-center justify-center h-full w-full p-4 pointer-events-none"><div class="w-full max-w-md bg-app-card border border-app-border rounded-2xl p-6 shadow-2xl animate-fade-in pointer-events-auto relative"><button onclick="closeNoteModal()" class="absolute top-4 right-4 text-gray-500 hover:text-white"><i class="fas fa-times"></i></button><h3 class="text-xl font-bold text-white mb-6">Note</h3><input type="text" id="note-title" class="w-full bg-black/50 border border-app-border rounded-xl px-4 py-3 text-white mb-4"><textarea id="note-content" rows="5" class="w-full bg-black/50 border border-app-border rounded-xl px-4 py-3 text-white resize-none"></textarea><div class="flex justify-end gap-3 mt-6"><button onclick="closeNoteModal()" class="px-4 py-2 text-gray-400">Cancel</button><button onclick="saveNote()" class="px-6 py-2 bg-app-accent text-white rounded-xl font-bold">Save</button></div></div></div></div>
+
+    <script>
+      const pinInputs = document.querySelectorAll('.pin-field');
+      const correctPin = "1234";
+      const pandaWrapper = document.getElementById('panda-wrapper'); 
+      const lockText = document.getElementById('lock-text');
+
+      pinInputs.forEach((input, index) => {
+        input.addEventListener('keyup', (e) => {
+          if (e.key >= 0 && e.key <= 9) {
+            input.value = e.key;
+            if (index < 3) pinInputs[index + 1].focus();
+            checkPin();
+          } else if (e.key === 'Backspace') {
+            input.value = '';
+            if (index > 0) pinInputs[index - 1].focus();
+          }
+        });
+      });
+
+      function checkPin() {
+        let entered = "";
+        pinInputs.forEach(i => entered += i.value);
+        if(entered.length === 4) {
+          if(entered === correctPin) {
+            pandaWrapper.classList.add('happy-joy');
+            lockText.innerText = "Welcome back, Boss!";
+            lockText.className = "text-green-500 text-sm mb-6 font-bold relative";
+            
+            // === NEW: SAVE LOGIN STATE ===
+            localStorage.setItem('fin_logged_in', 'true');
+
+            setTimeout(() => { document.getElementById('lock-screen').style.transform = 'translateY(-100%)'; }, 800);
+          } else {
+            pandaWrapper.classList.add('sad-droop');
+            lockText.innerText = "Incorrect PIN!";
+            lockText.className = "text-red-500 text-sm mb-6 font-bold relative";
+            pinInputs.forEach(i => { i.value = ''; i.classList.add('pin-error'); });
+            setTimeout(() => { pinInputs.forEach(i => i.classList.remove('pin-error')); }, 400);
+            pinInputs[0].focus();
+            setTimeout(() => {
+              pandaWrapper.classList.remove('sad-droop');
+              lockText.innerText = "Hi Boss! Please enter PIN.";
+              lockText.className = "text-gray-400 text-sm mb-6 relative";
+            }, 1000);
+          }
+        }
+      }
+
+      function logout() {
+          localStorage.removeItem('fin_logged_in');
+          location.reload();
+      }
+
+      // === APP LOGIC ===
+      const defaultSettings = { name: "Admin User", avatar: "https://ui-avatars.com/api/?name=Admin+User&background=6366f1&color=fff&bold=true", walletNames: { Cash: "Cash", Bkash: "Bkash", Nagad: "Nagad" }, sheetUrl: "" };
+      let transactions = JSON.parse(localStorage.getItem('fin_transactions')) || [];
+      let notes = JSON.parse(localStorage.getItem('fin_notes')) || [];
+      let loans = JSON.parse(localStorage.getItem('fin_loans')) || [];
+      let monthlyBudget = JSON.parse(localStorage.getItem('fin_budget')) || 50000;
+      let userSettings = JSON.parse(localStorage.getItem('fin_settings')) || defaultSettings;
+      let privacyMode = false;
+      let currentFilter = 'all';
+
+      function saveData() { localStorage.setItem('fin_transactions', JSON.stringify(transactions)); localStorage.setItem('fin_notes', JSON.stringify(notes)); localStorage.setItem('fin_loans', JSON.stringify(loans)); localStorage.setItem('fin_budget', JSON.stringify(monthlyBudget)); localStorage.setItem('fin_settings', JSON.stringify(userSettings)); }
+
+      document.addEventListener('DOMContentLoaded', () => {
+          // === NEW: CHECK LOGIN STATE ===
+          if (localStorage.getItem('fin_logged_in') === 'true') {
+              document.getElementById('lock-screen').style.display = 'none';
+          }
+
+          const dateOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+          document.getElementById('current-date').innerText = new Date().toLocaleDateString('en-US', dateOptions);
+          document.getElementById('date').valueAsDate = new Date();
+          const hr = new Date().getHours();
+          let greeting = hr < 12 ? "Good Morning" : hr < 18 ? "Good Afternoon" : "Good Evening";
+          document.getElementById('greeting-text').innerText = greeting;
+          updateUI(); renderDashboard(); renderNotes(); initCharts(); updateBudgetUI(); renderLoans();
+          pinInputs[0].focus();
+      });
+
+      // --- Google Sheet Logic (UPDATED) ---
+      function uploadToSheet(data) {
+          if (!userSettings.sheetUrl) return;
+          fetch(userSettings.sheetUrl, {
+              method: "POST",
+              mode: "no-cors",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(data)
+          }).then(() => {
+              console.log("Sent to Sheet");
+              const Toast = Swal.mixin({toast: true, position: 'bottom-end', showConfirmButton: false, timer: 2000, background: '#0f0f11', color: '#fff'});
+              Toast.fire({ icon: 'success', title: 'Synced to Sheet' });
+          }).catch(e => console.error(e));
+      }
+
+      function testSheetConnection() {
+          Swal.fire({
+              title: 'Google Sheet Setup',
+              html: `
+                  <ol class="text-left text-sm text-gray-300 space-y-2 list-decimal pl-4">
+                      <li>Create a new Google Sheet.</li>
+                      <li>Go to <b>Extensions > Apps Script</b>.</li>
+                      <li>Paste the code below and Save.</li>
+                      <li>Click <b>Deploy > New Deployment</b>.</li>
+                      <li>Select type: <b>Web App</b>.</li>
+                      <li>Set "Who has access" to <b>"Anyone"</b>.</li>
+                      <li>Copy the URL and paste it in Settings.</li>
+                  </ol>
+                  <textarea class="w-full bg-black border border-gray-700 rounded p-2 mt-3 text-xs text-green-400 font-mono" rows="6" readonly>
+function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var data = JSON.parse(e.postData.contents);
+  var sheetName = "Transactions"; 
+  if (data.person) sheetName = "Loans";
+  else if (data.title && data.content) sheetName = "Notes";
+
+  var sheet = ss.getSheetByName(sheetName);
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+    if (sheetName === "Loans") sheet.appendRow(["Date", "Type", "Person", "Amount", "Status", "Timestamp"]);
+    else if (sheetName === "Notes") sheet.appendRow(["Date", "Title", "Content", "Timestamp"]);
+    else sheet.appendRow(["Date", "Account", "Type", "Category", "Amount", "Note", "Timestamp"]);
+  }
+
+  if (sheetName === "Loans") sheet.appendRow([data.date, data.type, data.person, data.amount, data.status, new Date()]);
+  else if (sheetName === "Notes") sheet.appendRow([data.date, data.title, data.content, new Date()]);
+  else sheet.appendRow([data.date, data.account, data.type, data.category, data.amount, data.note, new Date()]);
+
+  return ContentService.createTextOutput("Success");
+}</textarea>
+              `,
+              background: '#0f0f11', color: '#fff', confirmButtonText: 'Got it'
+          });
+      }
+
+      function filterDashboard(type) {
+          currentFilter = type;
+          document.getElementById('tab-all').className = `text-xs font-bold px-3 py-1.5 rounded-lg transition ${type === 'all' ? 'bg-white/10 text-white border border-white/5' : 'text-gray-500 hover:text-white'}`;
+          document.getElementById('tab-income').className = `text-xs font-bold px-3 py-1.5 rounded-lg transition ${type === 'income' ? 'bg-white/10 text-white border border-white/5' : 'text-gray-500 hover:text-white'}`;
+          document.getElementById('tab-expense').className = `text-xs font-bold px-3 py-1.5 rounded-lg transition ${type === 'expense' ? 'bg-white/10 text-white border border-white/5' : 'text-gray-500 hover:text-white'}`;
+          renderDashboard();
+      }
+
+      function openLoanModal() { document.getElementById('loan-modal').classList.remove('hidden'); setLoanType('borrowed'); }
+      function closeLoanModal() { document.getElementById('loan-modal').classList.add('hidden'); }
+      function setLoanType(type) { document.getElementById('loan-type').value = type; const b = document.getElementById('btn-borrowed'); const l = document.getElementById('btn-lent'); const active = "bg-app-card border-app-accent text-white shadow-neon"; const inactive = "border-app-border text-gray-400 hover:text-white"; if(type === 'borrowed') { b.className = `py-3 rounded-xl border ${active}`; l.className = `py-3 rounded-xl border ${inactive}`; } else { l.className = `py-3 rounded-xl border ${active}`; b.className = `py-3 rounded-xl border ${inactive}`; } }
+      
+      // === UPDATED: SAVE LOAN & SYNC ===
+      function saveLoan() { 
+          const person = document.getElementById('loan-person').value; 
+          const amount = parseFloat(document.getElementById('loan-amount').value); 
+          const type = document.getElementById('loan-type').value; 
+          const date = document.getElementById('loan-date').value || new Date().toISOString().split('T')[0]; 
+          if(!person || !amount) return Swal.fire({icon:'error', title:'Error', background:'#0f0f11', color:'#fff'}); 
+          
+          const newLoan = { id: Date.now(), type, person, amount, date, status: 'active' };
+          loans.unshift(newLoan); 
+          saveData(); 
+          
+          // SYNC TO SHEET
+          uploadToSheet(newLoan);
+
+          renderLoans(); 
+          closeLoanModal(); 
+          document.getElementById('loan-person').value = ''; 
+          document.getElementById('loan-amount').value = ''; 
+          Swal.fire({icon:'success', title:'Saved', background:'#0f0f11', color:'#fff', timer:1500, showConfirmButton:false}); 
+      }
+
+      function renderLoans() { const list = document.getElementById('loan-list'); list.innerHTML = ''; let pay = 0, rec = 0; loans.forEach(l => { if(l.status === 'active') { if(l.type === 'borrowed') pay += l.amount; else rec += l.amount; } const isPaid = l.status === 'settled'; const typeBadge = l.type === 'borrowed' ? `<span class="px-2 py-1 rounded text-xs font-bold bg-app-danger/20 text-app-danger">I Owe</span>` : `<span class="px-2 py-1 rounded text-xs font-bold bg-app-success/20 text-app-success">Owed to Me</span>`; list.innerHTML += `<tr class="border-b border-app-border ${isPaid ? 'opacity-40' : ''}"><td class="py-3 px-2 font-bold text-white">${l.person}</td><td class="py-3 px-2">${typeBadge}</td><td class="py-3 px-2 text-gray-500">${l.date}</td><td class="py-3 px-2 text-right font-mono money-val ${privacyMode ? 'blur-balance' : ''}">৳${l.amount.toLocaleString()}</td><td class="py-3 px-2 text-center">${isPaid ? '<i class="fas fa-check-circle text-app-success"></i>' : `<button onclick="settleLoan(${l.id})" class="text-gray-400 hover:text-app-success transition"><i class="fas fa-check-circle"></i></button> <button onclick="deleteLoan(${l.id})" class="text-gray-600 hover:text-app-danger ml-2"><i class="fas fa-trash"></i></button>`}</td></tr>`; }); document.getElementById('total-payable').innerText = `৳${pay.toLocaleString()}`; document.getElementById('total-receivable').innerText = `৳${rec.toLocaleString()}`; if(privacyMode) { document.getElementById('total-payable').classList.add('blur-balance'); document.getElementById('total-receivable').classList.add('blur-balance'); } }
+      function settleLoan(id) { Swal.fire({title:'Settle?', icon:'question', showCancelButton:true, background:'#0f0f11', color:'#fff'}).then(r => { if(r.isConfirmed) { const idx = loans.findIndex(l => l.id === id); if(idx !== -1) loans[idx].status = 'settled'; saveData(); renderLoans(); } }); }
+      function deleteLoan(id) { loans = loans.filter(l => l.id !== id); saveData(); renderLoans(); }
+      
+      function updateUI() { document.getElementById('sidebar-name').innerText = userSettings.name; document.getElementById('sidebar-avatar').src = userSettings.avatar; document.getElementById('welcome-name').innerText = userSettings.name.split(' ')[0]; document.getElementById('lbl-cash').innerText = userSettings.walletNames.Cash; document.getElementById('lbl-bkash').innerText = userSettings.walletNames.Bkash; document.getElementById('lbl-nagad').innerText = userSettings.walletNames.Nagad; }
+      function openSettingsModal() { 
+          document.getElementById('set-name').value = userSettings.name; 
+          document.getElementById('set-avatar').value = userSettings.avatar; 
+          document.getElementById('preview-avatar').src = userSettings.avatar; 
+          document.getElementById('set-cash').value = userSettings.walletNames.Cash; 
+          document.getElementById('set-bkash').value = userSettings.walletNames.Bkash; 
+          document.getElementById('set-nagad').value = userSettings.walletNames.Nagad; 
+          document.getElementById('set-sheet-url').value = userSettings.sheetUrl || "";
+          document.getElementById('settings-modal').classList.remove('hidden'); 
+      }
+      function closeSettingsModal() { document.getElementById('settings-modal').classList.add('hidden'); }
+      document.getElementById('set-avatar').addEventListener('input', (e) => { if(e.target.value) document.getElementById('preview-avatar').src = e.target.value; });
+      function saveSettings() { 
+          userSettings.name = document.getElementById('set-name').value || "User"; 
+          userSettings.avatar = document.getElementById('set-avatar').value || defaultSettings.avatar; 
+          userSettings.walletNames.Cash = document.getElementById('set-cash').value || "Cash"; 
+          userSettings.walletNames.Bkash = document.getElementById('set-bkash').value || "Bkash"; 
+          userSettings.walletNames.Nagad = document.getElementById('set-nagad').value || "Nagad"; 
+          userSettings.sheetUrl = document.getElementById('set-sheet-url').value;
+          saveData(); updateUI(); renderWallet(); closeSettingsModal(); Swal.fire({icon:'success', title:'Updated', background:'#0f0f11', color:'#fff', timer:1500, showConfirmButton:false}); 
+      }
+      function resetAllData() { Swal.fire({title:'Reset All?', icon:'warning', showCancelButton:true, confirmButtonColor:'#d33', background:'#0f0f11', color:'#fff'}).then((r)=>{ if(r.isConfirmed){ localStorage.clear(); location.reload(); } }); }
+      
+      function togglePrivacy() { privacyMode = !privacyMode; const els = document.querySelectorAll('.money-val, .wallet-bal'); const icon = document.getElementById('privacy-icon'); if(privacyMode) { els.forEach(e => e.classList.add('blur-balance')); icon.className = 'fas fa-eye-slash text-app-accent'; } else { els.forEach(e => e.classList.remove('blur-balance')); icon.className = 'fas fa-eye'; } }
+      function setBudget() { Swal.fire({title: 'Budget', input: 'number', inputValue: monthlyBudget, background: '#0f0f11', color: '#fff', confirmButtonText: 'Save', showCancelButton: true}).then((result) => { if (result.isConfirmed && result.value) { monthlyBudget = parseFloat(result.value); saveData(); updateBudgetUI(); } }); }
+      function updateBudgetUI() { const exp = transactions.filter(t => t.type === 'expense').reduce((a,c)=>a+c.amount,0); const percent = Math.min((exp / monthlyBudget) * 100, 100); document.getElementById('budget-bar').style.width = `${percent}%`; document.getElementById('budget-text').innerText = `${percent.toFixed(1)}% Used`; document.getElementById('budget-target').innerText = `৳${monthlyBudget.toLocaleString()}`; if(percent > 90) document.getElementById('budget-bar').classList.add('from-red-500', 'to-red-600'); else document.getElementById('budget-bar').classList.remove('from-red-500', 'to-red-600'); }
+      
+      function switchTab(tabName) { document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden')); const view = document.getElementById(`view-${tabName}`); view.classList.remove('hidden'); view.classList.remove('animate-fade-in'); void view.offsetWidth; view.classList.add('animate-fade-in'); document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active')); document.getElementById(`nav-${tabName}`).classList.add('active'); if(tabName === 'transactions') renderFullTransactions(); if(tabName === 'wallet') renderWallet(); if(tabName === 'analytics') updateCharts(); if(tabName === 'loans') renderLoans(); if(window.innerWidth < 1024) { document.getElementById('sidebar').classList.add('-translate-x-full'); document.getElementById('mobile-overlay').classList.add('hidden'); } }
+      function toggleSidebar() { document.getElementById('sidebar').classList.toggle('-translate-x-full'); document.getElementById('mobile-overlay').classList.toggle('hidden'); }
+      
+      function setTransactionType(type) { document.getElementById('transaction-type').value = type; const bInc = document.getElementById('btn-income'); const bExp = document.getElementById('btn-expense'); const active = "bg-app-card border-app-border shadow-neon text-white border"; const inactive = "text-gray-500 hover:text-white"; if (type === 'income') { bInc.className = `py-3 text-sm font-bold rounded-lg transition-all ${active} text-app-success`; bExp.className = `py-3 text-sm font-bold rounded-lg transition-all ${inactive}`; } else { bExp.className = `py-3 text-sm font-bold rounded-lg transition-all ${active} text-app-danger`; bInc.className = `py-3 text-sm font-bold rounded-lg transition-all ${inactive}`; } }
+      document.getElementById('transaction-form').addEventListener('submit', (e) => { e.preventDefault(); const amount = parseFloat(document.getElementById('amount').value); if (isNaN(amount) || amount <= 0) return Swal.fire({icon:'error', title:'Invalid Amount', background:'#0f0f11', color:'#fff'}); const account = document.querySelector('input[name="account"]:checked').value; const newTx = { id: Date.now(), type: document.getElementById('transaction-type').value, amount: amount, category: document.getElementById('category').value, account: account, date: document.getElementById('date').value, note: document.getElementById('note').value }; transactions.unshift(newTx); saveData(); uploadToSheet(newTx); renderDashboard(); updateBudgetUI(); Swal.mixin({toast: true, position: 'top-end', showConfirmButton: false, timer: 3000, background: '#0f0f11', color: '#fff'}).fire({ icon: 'success', title: 'Added Successfully' }); document.getElementById('amount').value = ''; document.getElementById('note').value = ''; });
+      
+      function renderDashboard() { const inc = transactions.filter(t => t.type === 'income').reduce((a,c)=>a+c.amount,0); const exp = transactions.filter(t => t.type === 'expense').reduce((a,c)=>a+c.amount,0); document.getElementById('total-balance').innerText = `৳${(inc-exp).toLocaleString()}`; document.getElementById('total-income').innerText = `৳${inc.toLocaleString()}`; document.getElementById('total-expense').innerText = `৳${exp.toLocaleString()}`; const listEl = document.getElementById('dashboard-list'); listEl.innerHTML = ''; let filteredTx = transactions; if(currentFilter !== 'all') filteredTx = transactions.filter(t => t.type === currentFilter); if (filteredTx.length === 0) listEl.innerHTML = `<div class="flex flex-col items-center justify-center h-48 opacity-40 border-2 border-dashed border-app-border rounded-2xl"><p>No transactions</p></div>`; else { filteredTx.slice(0, 5).forEach(t => { const isInc = t.type === 'income'; const accLabel = userSettings.walletNames[t.account]; const iconClass = t.account === 'Bkash' ? 'text-app-bkash bg-app-bkash/10' : t.account === 'Nagad' ? 'text-app-nagad bg-app-nagad/10' : 'text-gray-300 bg-white/10'; listEl.innerHTML += `<li class="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-transparent hover:border-app-border transition-all"><div class="flex items-center"><div class="h-10 w-10 rounded-full ${iconClass} flex items-center justify-center mr-3 font-bold text-xs">${accLabel.charAt(0)}</div><div><p class="text-sm font-bold text-white">${t.category}</p><p class="text-xs text-gray-500">${accLabel} • ${t.date}</p></div></div><span class="money-val font-mono font-bold ${isInc ? 'text-app-success' : 'text-app-danger'} ${privacyMode ? 'blur-balance' : ''}">${isInc ? '+' : '-'} ৳${t.amount.toLocaleString()}</span></li>`; }); } }
+      function renderWallet() { const grid = document.getElementById('wallet-grid'); grid.innerHTML = ''; ['Bkash', 'Nagad', 'Cash'].forEach(accKey => { const accTx = transactions.filter(t => t.account === accKey); const inc = accTx.filter(t => t.type === 'income').reduce((a,c)=>a+c.amount,0); const exp = accTx.filter(t => t.type === 'expense').reduce((a,c)=>a+c.amount,0); const bal = inc - exp; const accName = userSettings.walletNames[accKey]; let bgClass = 'bg-app-card border-app-border'; let icon = 'fa-coins'; if(accKey === 'Bkash') { bgClass = 'bg-bkash shadow-neon'; icon = 'fa-paper-plane'; } if(accKey === 'Nagad') { bgClass = 'bg-nagad shadow-neon'; icon = 'fa-fire'; } grid.innerHTML += `<div class="${bgClass} rounded-3xl p-8 text-white relative overflow-hidden transition-transform hover:scale-[1.02] shadow-card"><div class="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10"></div><div class="flex justify-between items-start mb-8"><i class="fas fa-wifi rotate-90 opacity-50 text-xl"></i><span class="font-bold tracking-widest uppercase opacity-80 text-sm">${accName}</span></div><h3 class="wallet-bal font-mono text-3xl font-bold mb-1 tracking-tight ${privacyMode ? 'blur-balance' : ''}">৳${bal.toLocaleString()}</h3><p class="text-xs opacity-70 mb-8">Available Balance</p><div class="flex justify-between items-end"><div><p class="text-[10px] uppercase opacity-60">Holder</p><p class="font-bold text-sm truncate max-w-[100px]">${userSettings.name}</p></div><i class="fas ${icon} text-2xl opacity-80"></i></div></div>`; }); }
+      function renderFullTransactions() { const tbody = document.getElementById('full-transaction-list'); tbody.innerHTML = ''; transactions.forEach(t => { const isInc = t.type === 'income'; const accLabel = userSettings.walletNames[t.account]; tbody.innerHTML += `<tr class="border-b border-app-border hover:bg-white/5 transition"><td class="py-3 px-2"><span class="px-2 py-1 rounded text-xs font-bold ${t.account === 'Bkash' ? 'bg-app-bkash/20 text-app-bkash' : t.account === 'Nagad' ? 'bg-app-nagad/20 text-app-nagad' : 'bg-gray-800 text-gray-300'}">${accLabel}</span></td><td class="py-3 px-2">${t.category}</td><td class="py-3 px-2 text-gray-500">${t.date}</td><td class="money-val py-3 px-2 text-right font-mono ${isInc ? 'text-app-success' : 'text-app-danger'} ${privacyMode ? 'blur-balance' : ''}">${isInc ? '+' : '-'} ৳${t.amount.toLocaleString()}</td><td class="py-3 px-2 text-center"><button onclick="deleteTx(${t.id})" class="text-gray-600 hover:text-red-500"><i class="fas fa-trash"></i></button></td></tr>`; }); }
+      function deleteTx(id) { Swal.fire({title:'Delete?',icon:'warning',showCancelButton:true,confirmButtonColor:'#d33',background:'#0f0f11',color:'#fff'}).then((r)=>{ if(r.isConfirmed){ transactions = transactions.filter(t => t.id !== id); saveData(); renderDashboard(); renderFullTransactions(); renderWallet(); updateBudgetUI(); } }); }
+      function exportCSV() { let csvContent = "data:text/csv;charset=utf-8,ID,Type,Category,Account,Amount,Date,Note\n"; transactions.forEach(t => { csvContent += `${t.id},${t.type},${t.category},${userSettings.walletNames[t.account]},${t.amount},${t.date},${t.note}\n`; }); const link = document.createElement("a"); link.setAttribute("href", encodeURI(csvContent)); link.setAttribute("download", "finmanager_data.csv"); document.body.appendChild(link); link.click(); document.body.removeChild(link); }
+      function openNoteModal(){document.getElementById('note-modal').classList.remove('hidden')}
+      function closeNoteModal(){document.getElementById('note-modal').classList.add('hidden')}
+      
+      // === UPDATED: SAVE NOTE & SYNC ===
+      function saveNote(){ 
+          const t = document.getElementById('note-title').value; 
+          const c = document.getElementById('note-content').value; 
+          if(!t || !c) return Swal.fire({icon:'error',title:'Empty',background:'#0f0f11',color:'#fff'}); 
+          
+          const newNote = {id:Date.now(), title:t, content:c, date:new Date().toLocaleDateString()};
+          notes.unshift(newNote); 
+          saveData(); 
+          
+          // SYNC TO SHEET
+          uploadToSheet(newNote);
+
+          renderNotes(); 
+          closeNoteModal(); 
+          document.getElementById('note-title').value=''; 
+          document.getElementById('note-content').value=''; 
+      }
+
+      function renderNotes(){ const g = document.getElementById('notes-grid'); g.innerHTML=''; notes.forEach(n=>g.innerHTML+=`<div class="bg-app-card border border-app-border p-6 rounded-2xl relative group hover:-translate-y-1 transition duration-300 shadow-lg"><div class="flex justify-between mb-3"><h3 class="font-bold text-white">${n.title}</h3><button onclick="deleteNote(${n.id})" class="text-gray-600 hover:text-red-500 opacity-0 group-hover:opacity-100"><i class="fas fa-trash"></i></button></div><p class="text-gray-400 text-sm mb-4">${n.content}</p><p class="text-xs text-gray-600 text-right">${n.date}</p></div>`); }
+      function deleteNote(id){notes=notes.filter(n=>n.id!==id); saveData(); renderNotes();}
+      function initCharts() { Chart.defaults.color = '#6b7280'; Chart.defaults.borderColor = '#27272a'; mainChart = new Chart(document.getElementById('chart-main'), {type:'bar',data:{labels:['In','Out'],datasets:[{data:[0,0],backgroundColor:['#10b981','#f43f5e'],borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true},x:{grid:{display:false}}}}}); pieChart = new Chart(document.getElementById('chart-pie'), {type:'doughnut',data:{labels:['None'],datasets:[{data:[1],backgroundColor:['#333'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'75%',plugins:{legend:{position:'bottom'}}}}); }
+      let mainChart, pieChart;
+      function updateCharts() { if(!mainChart) return; const inc = transactions.filter(t=>t.type==='income').reduce((a,c)=>a+c.amount,0); const exp = transactions.filter(t=>t.type==='expense').reduce((a,c)=>a+c.amount,0); mainChart.data.datasets[0].data = [inc, exp]; mainChart.update(); const exps = transactions.filter(t=>t.type==='expense'); if(exps.length>0){ const cats={}; exps.forEach(t=>{cats[t.category]=(cats[t.category]||0)+t.amount}); pieChart.data.labels=Object.keys(cats); pieChart.data.datasets[0].data=Object.values(cats); pieChart.data.datasets[0].backgroundColor=['#f43f5e','#fbbf24','#6366f1','#8b5cf6']; } pieChart.update(); }
+    </script>
+</body>
+</html>
